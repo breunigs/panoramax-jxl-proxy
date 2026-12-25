@@ -1,0 +1,62 @@
+[Unit]
+Description=Panoramax JPEG XL compatibility proxy
+After=network.target
+
+[Service]
+Environment=RUST_LOG=info
+
+ExecStart=/usr/local/bin/jxl-proxy \
+    --listen 127.0.0.1:5917 \
+    --permanent-root /srv/panoramax/permanent \
+    --derivatives-root /srv/panoramax/derivates \
+    --jpeg-quality 75
+
+Restart=always
+RestartSec=2
+
+# Identity. A transient unprivileged account, allocated per start: the
+# proxy owns no state, so there is nothing a fixed user needs to own.
+# The picture tree must be world-readable (dirs 755, files 644).
+DynamicUser=yes
+
+# Filesystem. Nothing is writable: the whole system is read-only, /home
+# is replaced by an empty tmpfs, and only the picture tree is bound back
+# in read-only. Replacing /home rather than using ProtectHome=read-only
+# also means the proxy cannot see anything under /home at all.
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindReadOnlyPaths=/srv/panoramax
+PrivateTmp=yes
+
+# Privileges. It listens on an unprivileged loopback port and runs no
+# helpers, so it needs no capabilities and can never gain any.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictSUIDSGID=yes
+
+# Kernel and host surface.
+PrivateDevices=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectProc=invisible
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+# Network. Loopback only: nginx is the sole client and the proxy makes
+# no outbound connections.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+IPAddressDeny=any
+IPAddressAllow=localhost
+
+[Install]
+WantedBy=multi-user.target
